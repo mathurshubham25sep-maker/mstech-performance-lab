@@ -1,0 +1,41 @@
+# M's-Tech Performance Lab - everything runs on your own computer
+#   JPetStore  -> http://localhost:8080/jpetstore   (app under test)
+#   InfluxDB   -> stores live JMeter results
+#   Grafana    -> http://localhost:3000  (login admin / admin)
+# Restful-Booker (API under test) is started by scripts/setup.sh from its own repo (port 3001).
+services:
+  jpetstore:
+    image: qainsights/jpetstore:latest
+    platform: linux/amd64        # image is Intel-only; Docker Desktop runs it on Apple chips via Rosetta
+    container_name: jpetstore
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
+  influxdb:
+    image: influxdb:1.8
+    container_name: influxdb
+    environment:
+      - INFLUXDB_DB=jmeter
+      - INFLUXDB_HTTP_AUTH_ENABLED=false
+    ports:
+      - "8086:8086"
+    volumes:
+      - influx-data:/var/lib/influxdb
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    depends_on:
+      - influxdb
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning
+      - grafana-data:/var/lib/grafana
+    restart: unless-stopped
+
+volumes:
+  influx-data:
+  grafana-data:

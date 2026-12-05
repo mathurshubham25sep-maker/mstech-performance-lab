@@ -1,0 +1,61 @@
+# Runs a short smoke performance test on every pull request.
+# The build goes RED if error rate > 1% or any transaction p95 > 3 s.
+name: Performance smoke test
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start JPetStore
+        run: docker run -d -p 8080:8080 --name jpetstore qainsights/jpetstore:latest
+
+      - name: Start Restful-Booker
+        run: |
+          git clone --depth 1 https://github.com/mwinteringham/restful-booker.git /tmp/restful-booker
+          cd /tmp/restful-booker && docker compose up -d --build
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install JMeter 5.6.3
+        run: |
+          curl -sSL https://archive.apache.org/dist/jmeter/binaries/apache-jmeter-5.6.3.tgz | tar xz -C /opt
+          echo "JMETER_HOME=/opt/apache-jmeter-5.6.3" >> "$GITHUB_ENV"
+
+      - name: Wait for apps
+        run: |
+          for i in $(seq 1 60); do
+            web=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/jpetstore/actions/Catalog.action || true)
+            api=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3001/ping || true)
+            [ "$web" = "200" ] && [ "$api" = "201" ] && exit 0
+            sleep 5
+          done
+          echo "Apps not ready"; exit 1
+
+      - name: Run smoke test (non-GUI)
+        run: |
+          mkdir -p results
+          $JMETER_HOME/bin/jmeter -n -t MsTech_Performance_Suite.jmx \
+            -q config/report.properties -q scenarios/smoke.properties \
+            -l results/smoke.jtl -j results/jmeter.log -e -o reports/smoke
+
+      - name: SLA gate
+        run: python3 scripts/sla_check.py results/smoke.jtl --max-error 1 --p95 3000
+
+      - name: Upload HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jmeter-smoke-report
+          path: |
+            reports/smoke
+            results/jmeter.log

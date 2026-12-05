@@ -1,0 +1,5 @@
+results/
+reports/
+.apps/
+*.log
+.DS_Store
