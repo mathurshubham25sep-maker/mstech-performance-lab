@@ -1,0 +1,79 @@
+{
+  "title": "Performance Test Report: 100 Concurrent Users",
+  "subtitle": "JPetStore web shop and Restful-Booker REST API, load test with Apache JMeter",
+  "test_id": "MST-PERF-2026-001",
+  "version": "1.0",
+  "server_container": "jpetstore",
+  "server_label": "JPetStore",
+  "verdict_status": "warn",
+  "verdict": "SLA passed. Both apps stayed fast under 100 users, and the test found one real defect in order checkout.",
+  "sla": {"p95_ms": 2000, "error_pct": 1.0, "txn_error_pct": 1.0},
+  "summary": "<p>We simulated <b>100 users at the same time</b> for 10 minutes: 80 shoppers browsing, searching, signing in, buying and registering on the JPetStore web shop, and 20 API clients creating, reading, updating, searching and deleting hotel bookings on Restful-Booker. Every user paused 1 to 3 seconds between steps, like a real person.</p><p><b>Speed was excellent.</b> 95% of all requests finished within 12 ms, and the slowest of more than 40,000 requests took under one second. Throughput held steady at about 73 requests per second once all 100 users were active, with no slowdown over time.</p><p><b>The test found one real defect.</b> When several people confirm an order at nearly the same moment, the shop sometimes answers with a server error (HTTP 500) and the order is lost. It happened to 16 of 1,769 orders in this run and to 26 of 1,760 orders in an earlier 100-user run, so it repeats. In a live shop, about 1 in 110 orders failing at checkout means lost sales.</p>",
+  "findings": [
+    {"id": "DEF-01", "severity": "High", "title": "Order confirmation fails with HTTP 500 when orders are placed at the same moment",
+     "details": [
+       ["Where", "Checkout, last step: <code>GET /jpetstore/actions/Order.action?newOrder=&amp;confirmed=true</code>"],
+       ["What happens", "The server returns HTTP 500 instead of the order confirmation page, so the order is not completed."],
+       ["How often", "16 of 1,769 confirmations (0.90%) in this run; 26 of 1,760 (1.48%) in an earlier 100-user run. Reproduced 2 of 2 times."],
+       ["Evidence", "Failed confirmations had on average 1.56 other confirmations within ±100 ms, against 0.58 for successful ones (about 2.7 times more). Failures cluster when orders overlap, which points to a concurrency problem."],
+       ["Likely cause", "Order-number generation or the order insert is not safe when two requests run in parallel (for example, two orders getting the same next ID). The server stack trace for these 500s was not captured in this run, so this still has to be confirmed in the application logs."],
+       ["Business impact", "About 1 in 110 orders lost at the final step, the most expensive place to lose a customer."],
+       ["Recommendation", "Generate order IDs atomically (database sequence or a locked/serialised update), handle the conflict with a retry, and show the user a friendly message instead of a 500. Re-run this test to confirm the fix."]
+     ]},
+    {"id": "OBS-01", "severity": "Medium", "title": "JPetStore memory kept rising across test runs",
+     "details": [
+       ["What we saw", "Container memory went from 858 MiB to 992 MiB during this 10-minute run (+16%). It was 798 MiB at the start of the first run of the day and never came back down between runs."],
+       ["Why it matters", "If memory keeps climbing, a long-running server can slow down or crash. It may also be normal: each new visitor opens a server session that is held until it times out."],
+       ["Recommendation", "Run the 1-hour soak scenario and watch whether memory levels off. If it keeps climbing, take a heap dump and check session timeout and caches."]
+     ]},
+    {"id": "OBS-02", "severity": "Low", "title": "One image download dropped under load",
+     "details": [
+       ["What we saw", "1 of 4,516 home-page loads failed because one image (<code>fish_icon.gif</code>) download had its connection closed by the server."],
+       ["Recommendation", "Low risk. Check the web server connection and keep-alive limits if it appears again at higher load."]
+     ]},
+    {"id": "TEST-01", "severity": "Fixed", "title": "Test script issue found and fixed (not an app defect)",
+     "details": [
+       ["What happened", "In the first 100-user run, the API search step opened bookings that another virtual user had already deleted, so the API correctly answered 404."],
+       ["Fix", "The script now treats 404 as valid for that step and still checks the content of every 200 response. This run has zero API errors."],
+       ["Why we report it", "Honest reporting: a test must not blame the application for its own mistakes."]
+     ]}
+  ],
+  "sla_table": [
+    ["95th percentile response time, every transaction", "≤ 2,000 ms", "<span class=\"st good\">✓ Pass</span> (highest 26 ms)"],
+    ["Error rate, all requests", "≤ 1%", "<span class=\"st good\">✓ Pass</span> (0.04%)"],
+    ["Error rate, each transaction", "≤ 1%", "<span class=\"st good\">✓ Pass</span> (highest 0.90%, checkout)"],
+    ["Apdex (satisfied ≤ 1 s, tolerated ≤ 3 s)", "≥ 0.94", "<span class=\"st good\">✓ Pass</span> (1.00)"]
+  ],
+  "workload": [
+    "<b>100 virtual users</b>: 80 web shoppers + 20 API clients, ramped up over 2 minutes, then held for the rest of the 10 minutes",
+    "<b>Web shoppers:</b> home → browse a category <i>or</i> search (random) → product → item. 40% sign in, add 1 to 3 items, check out and sign out. 10% register a new account and log in with it.",
+    "<b>API clients:</b> get a token once, then create → read → update (PUT) → partial update (PATCH) → search → delete a booking, paced at about 10 requests per second in total",
+    "<b>Think time:</b> 1 to 3 seconds between user steps",
+    "<b>Checks on every request:</b> page content, status code, JSON values and a response-time SLA"
+  ],
+  "environment": [
+    "MacBook Air (Apple M5), Docker Desktop 29.10.1 (Docker VM with 7.75 GiB memory)",
+    "JPetStore 6 in Docker (Intel image running on Apple silicon through Rosetta emulation)",
+    "Restful-Booker built from its GitHub source (Node.js 24) in Docker",
+    "Apache JMeter 5.6.3 on OpenJDK 11, non-GUI mode, 1 to 2 GB heap",
+    "Load generator and applications on the same machine, over localhost"
+  ],
+  "limitations": [
+    "Load generator and apps shared one laptop, so there was no real network delay. Response times are faster than users on the internet would see.",
+    "JPetStore ran under CPU emulation, so CPU numbers are higher than on native hardware.",
+    "Demo apps with small in-memory databases; results show behaviour and defects, not production capacity.",
+    "One 10-minute run per configuration; stress, spike and soak scenarios are planned next."
+  ],
+  "next_steps": [
+    "Fix DEF-01 and re-run this 100-user test to confirm",
+    "Run the stress scenario (users rising to 190) to find the breaking point",
+    "Run the spike scenario (150 users arriving in 10 seconds)",
+    "Run the 1-hour soak scenario to settle OBS-01 (memory)",
+    "Run the load generator on a separate machine for network-realistic timings"
+  ],
+  "reproduce": "git clone https://github.com/mathurshubham25sep-maker/mstech-performance-lab.git\ncd mstech-performance-lab\n./scripts/setup.sh              # starts JPetStore, Restful-Booker, InfluxDB, Grafana\n./scripts/run.sh showcase       # 100 users, 10 minutes, non-GUI + HTML dashboard\npython3 scripts/make_report.py results/<run-folder>   # builds this report",
+  "links": [
+    "<a href=\"https://github.com/mathurshubham25sep-maker/mstech-performance-lab\">Source code: JMeter test plan, data, scripts</a>",
+    "<a href=\"dashboard/index.html\">Full JMeter HTML dashboard for this run</a>"
+  ]
+}

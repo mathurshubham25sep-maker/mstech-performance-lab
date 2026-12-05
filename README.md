@@ -12,6 +12,18 @@ Both apps are built for testing practice, so heavy load harms no one. All test d
 
 ---
 
+## Latest report
+
+**[Performance Test Report: 100 concurrent users](https://mathurshubham25sep-maker.github.io/mstech-performance-lab/)** (5 Dec 2026)
+
+- 40,410 requests in 10 minutes, p95 response time 12 ms, error rate 0.04%, SLA passed
+- Found one real defect: order confirmation returns HTTP 500 when orders overlap (16 of 1,769 orders), reproduced in 2 of 2 runs
+- Full JMeter HTML dashboard: [docs/dashboard](https://mathurshubham25sep-maker.github.io/mstech-performance-lab/dashboard/)
+
+Build the report for any run: `python3 scripts/make_report.py results/<run-folder>`
+
+---
+
 ## Quick start (macOS / Linux)
 
 ```bash
@@ -109,6 +121,7 @@ Think time of 1–3 s sits between user steps. Transactions are named `WEB_xx_�
 | Backend Listener → InfluxDB → Grafana (live dashboard) | Test plan root |
 | Non-GUI execution, HTML dashboard, APDEX, custom report settings | `scripts/run.sh`, `config/report.properties` |
 | SLA gate with p90/p95/p99 | `scripts/sla_check.py` |
+| Client-style HTML report generated from the results | `scripts/make_report.py` → `docs/index.html` |
 | Server monitoring (container CPU and RAM every 5 s) | `scripts/run.sh` → `server_stats.csv` |
 | CI/CD – GitHub Actions smoke test on every pull request | `.github/workflows/performance-smoke.yml` |
 | Load, stress, spike and soak scenarios | `scenarios/` |
@@ -137,7 +150,8 @@ MsTech_Performance_Suite.jmx   main test plan
 data/                          fictional CSV test data
 scenarios/                     smoke, load, stress, spike, soak settings
 config/report.properties       result file and HTML report settings
-scripts/                       setup, run, stop, SLA check
+scripts/                       setup, run, stop, SLA check, report builder
+docs/                          published report (GitHub Pages)
 grafana/                       Grafana data source
 docker-compose.yml             JPetStore, InfluxDB, Grafana
 .github/workflows/             CI smoke test

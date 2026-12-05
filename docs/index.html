@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Performance Test Report: 100 Concurrent Users | M's-Tech</title>
+<meta name="description" content="JPetStore web shop and Restful-Booker REST API, load test with Apache JMeter">
+<style>
+:root {
+  color-scheme: light;
+  --page:#f9f9f9; --surface:#ffffff; --ink:#191919; --ink2:#666666; --grid:#e7e7e7; --axis:#c2c2c2;
+  --border:rgba(11,11,11,0.10); --series:#257de0; --brand:#1b64be;
+  --good:#0aac23; --good-ink:#006c10; --warn:#fbb315; --serious:#f18a59; --crit:#dc3c3d;
+}
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme: dark; --page:#0b0b0b; --surface:#191919; --ink:#efefef; --ink2:#9c9c9c; --grid:#303030;
+    --axis:#474747; --border:rgba(255,255,255,0.10); --series:#338ced; --brand:#84b9f3; --good-ink:#53c556; }
+}
+* { box-sizing:border-box; }
+body { margin:0; background:var(--page); color:var(--ink); font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
+.wrap { max-width:1040px; margin:0 auto; padding:32px 20px 64px; }
+header.top { display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; align-items:flex-start; margin-bottom:24px; }
+.brand { font-weight:700; color:var(--brand); letter-spacing:.02em; }
+h1 { font-size:28px; line-height:1.2; margin:6px 0 4px; }
+.sub { color:var(--ink2); margin:0; }
+.meta { font-size:13px; color:var(--ink2); text-align:right; }
+.meta b { color:var(--ink); font-weight:600; }
+section { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:24px; margin:16px 0; }
+h2 { font-size:19px; margin:0 0 14px; }
+h3 { font-size:16px; margin:0; }
+.verdict { display:flex; gap:12px; align-items:center; font-weight:600; font-size:17px; }
+.tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:18px; }
+@media (max-width:640px) { .tiles { grid-template-columns:repeat(2,1fr); } }
+.tile { border:1px solid var(--border); border-radius:10px; padding:14px; }
+.tl { font-size:13px; color:var(--ink2); }
+.tv { font-size:26px; font-weight:700; margin:2px 0; }
+.ts { font-size:12px; color:var(--ink2); }
+.st { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; padding:3px 9px; border-radius:999px; white-space:nowrap; color:#fff; }
+.st.good { background:var(--good); } .st.crit { background:var(--crit); }
+.st.serious { background:var(--serious); color:#0b0b0b; } .st.warn { background:var(--warn); color:#0b0b0b; }
+.st.info { background:var(--axis); color:var(--ink); }
+.finding { border:1px solid var(--border); border-radius:10px; padding:16px; margin:12px 0; }
+.finding header { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
+.fid { font:600 12px ui-monospace,Menlo,monospace; color:var(--ink2); }
+.finding h3 { flex:1; min-width:200px; }
+dl { display:grid; grid-template-columns:150px 1fr; gap:6px 14px; margin:0; font-size:14px; }
+dt { color:var(--ink2); } dd { margin:0; }
+@media (max-width:640px) { dl { grid-template-columns:1fr; } dt { margin-top:6px; } .meta { text-align:left; } }
+.charts { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; }
+.chart { margin:0; }
+figcaption { font-weight:600; font-size:14px; margin-bottom:4px; }
+.unit { color:var(--ink2); font-weight:400; }
+.plot { position:relative; }
+svg { width:100%; height:auto; display:block; }
+.grid { stroke:var(--grid); stroke-width:1; } .axis { stroke:var(--axis); stroke-width:1; }
+.tick { fill:var(--ink2); font-size:11px; font-variant-numeric:tabular-nums; }
+.line { fill:none; stroke:var(--series); stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
+.cross { stroke:var(--axis); stroke-width:1; }
+.dot { fill:var(--series); stroke:var(--surface); stroke-width:2; }
+.hit { fill:transparent; cursor:crosshair; }
+.tip { position:absolute; pointer-events:none; background:var(--surface); border:1px solid var(--border);
+  border-radius:8px; padding:6px 9px; font-size:12px; box-shadow:0 2px 8px rgba(0,0,0,.12); white-space:nowrap; }
+table { width:100%; border-collapse:collapse; font-size:14px; }
+th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--grid); }
+th { color:var(--ink2); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.03em; }
+td:not(:first-child), th:not(:first-child) { font-variant-numeric:tabular-nums; }
+.scroll { overflow-x:auto; }
+ul { margin:0; padding-left:20px; } li { margin:4px 0; }
+code, pre { font-family:ui-monospace,Menlo,monospace; font-size:13px; }
+pre { background:var(--page); border:1px solid var(--border); border-radius:8px; padding:12px; overflow-x:auto; }
+.two { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:24px; }
+.note { font-size:13px; color:var(--ink2); }
+a { color:var(--brand); }
+footer { text-align:center; color:var(--ink2); font-size:13px; margin-top:28px; }
+@media print { body { background:#fff; } section { break-inside:avoid; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div>
+    <div class="brand">M's-Tech · Mathur's Technologies</div>
+    <h1>Performance Test Report: 100 Concurrent Users</h1>
+    <p class="sub">JPetStore web shop and Restful-Booker REST API, load test with Apache JMeter</p>
+  </div>
+  <div class="meta">
+    <div>Test date: <b>05 Dec 2026</b></div>
+    <div>Window: <b>21:46:35 – 21:56:36 IST</b></div>
+    <div>Test ID: <b>MST-PERF-2026-001</b> · v1.0</div>
+    <div>Tool: <b>Apache JMeter 5.6.3 (non-GUI)</b></div>
+  </div>
+</header>
+
+<section>
+  <div class="verdict"><span class="st warn">● Result</span><span>SLA passed. Both apps stayed fast under 100 users, and the test found one real defect in order checkout.</span></div>
+  <div class="tiles"><div class="tile"><div class="tl">Concurrent users</div><div class="tv">100</div><div class="ts">peak virtual users</div></div><div class="tile"><div class="tl">Requests sent</div><div class="tv">40,410</div><div class="ts">in 10 minutes</div></div><div class="tile"><div class="tl">95th percentile</div><div class="tv">12 ms</div><div class="ts">response time, all requests</div></div><div class="tile"><div class="tl">Error rate</div><div class="tv">0.04%</div><div class="ts">17 of 40,410</div></div><div class="tile"><div class="tl">Throughput</div><div class="tv">67.3/s</div><div class="ts">requests per second</div></div><div class="tile"><div class="tl">Apdex</div><div class="tv">1.00</div><div class="ts">1.00 = all users satisfied</div></div></div>
+</section>
+
+<section>
+  <h2>Executive summary</h2>
+  <p>We simulated <b>100 users at the same time</b> for 10 minutes: 80 shoppers browsing, searching, signing in, buying and registering on the JPetStore web shop, and 20 API clients creating, reading, updating, searching and deleting hotel bookings on Restful-Booker. Every user paused 1 to 3 seconds between steps, like a real person.</p><p><b>Speed was excellent.</b> 95% of all requests finished within 12 ms, and the slowest of more than 40,000 requests took under one second. Throughput held steady at about 73 requests per second once all 100 users were active, with no slowdown over time.</p><p><b>The test found one real defect.</b> When several people confirm an order at nearly the same moment, the shop sometimes answers with a server error (HTTP 500) and the order is lost. It happened to 16 of 1,769 orders in this run and to 26 of 1,760 orders in an earlier 100-user run, so it repeats. In a live shop, about 1 in 110 orders failing at checkout means lost sales.</p>
+</section>
+
+<section>
+  <h2>Findings</h2>
+  <article class="finding">
+  <header><span class="fid">DEF-01</span><h3>Order confirmation fails with HTTP 500 when orders are placed at the same moment</h3>
+  <span class="st crit">▲ High</span></header>
+  <dl><dt>Where</dt><dd>Checkout, last step: <code>GET /jpetstore/actions/Order.action?newOrder=&amp;confirmed=true</code></dd><dt>What happens</dt><dd>The server returns HTTP 500 instead of the order confirmation page, so the order is not completed.</dd><dt>How often</dt><dd>16 of 1,769 confirmations (0.90%) in this run; 26 of 1,760 (1.48%) in an earlier 100-user run. Reproduced 2 of 2 times.</dd><dt>Evidence</dt><dd>Failed confirmations had on average 1.56 other confirmations within ±100 ms, against 0.58 for successful ones (about 2.7 times more). Failures cluster when orders overlap, which points to a concurrency problem.</dd><dt>Likely cause</dt><dd>Order-number generation or the order insert is not safe when two requests run in parallel (for example, two orders getting the same next ID). The server stack trace for these 500s was not captured in this run, so this still has to be confirmed in the application logs.</dd><dt>Business impact</dt><dd>About 1 in 110 orders lost at the final step, the most expensive place to lose a customer.</dd><dt>Recommendation</dt><dd>Generate order IDs atomically (database sequence or a locked/serialised update), handle the conflict with a retry, and show the user a friendly message instead of a 500. Re-run this test to confirm the fix.</dd></dl>
+</article><article class="finding">
+  <header><span class="fid">OBS-01</span><h3>JPetStore memory kept rising across test runs</h3>
+  <span class="st serious">▲ Medium</span></header>
+  <dl><dt>What we saw</dt><dd>Container memory went from 858 MiB to 992 MiB during this 10-minute run (+16%). It was 798 MiB at the start of the first run of the day and never came back down between runs.</dd><dt>Why it matters</dt><dd>If memory keeps climbing, a long-running server can slow down or crash. It may also be normal: each new visitor opens a server session that is held until it times out.</dd><dt>Recommendation</dt><dd>Run the 1-hour soak scenario and watch whether memory levels off. If it keeps climbing, take a heap dump and check session timeout and caches.</dd></dl>
+</article><article class="finding">
+  <header><span class="fid">OBS-02</span><h3>One image download dropped under load</h3>
+  <span class="st warn">● Low</span></header>
+  <dl><dt>What we saw</dt><dd>1 of 4,516 home-page loads failed because one image (<code>fish_icon.gif</code>) download had its connection closed by the server.</dd><dt>Recommendation</dt><dd>Low risk. Check the web server connection and keep-alive limits if it appears again at higher load.</dd></dl>
+</article><article class="finding">
+  <header><span class="fid">TEST-01</span><h3>Test script issue found and fixed (not an app defect)</h3>
+  <span class="st good">✓ Fixed</span></header>
+  <dl><dt>What happened</dt><dd>In the first 100-user run, the API search step opened bookings that another virtual user had already deleted, so the API correctly answered 404.</dd><dt>Fix</dt><dd>The script now treats 404 as valid for that step and still checks the content of every 200 response. This run has zero API errors.</dd><dt>Why we report it</dt><dd>Honest reporting: a test must not blame the application for its own mistakes.</dd></dl>
+</article>
+</section>
+
+<section>
+  <h2>How the system behaved over time</h2>
+  <p class="note">30-second intervals. Hover a chart to read exact values. Each chart has its own scale.</p>
+  <div class="charts"><figure class="chart" id="c-users">
+  <figcaption>Active virtual users <span class="unit">(users)</span></figcaption>
+  <div class="plot"><svg viewBox="0 0 520 200" role="img" aria-label="Active virtual users" data-series="{&quot;x&quot;: [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330, 360, 390, 420, 450, 480, 510, 540, 570], &quot;y&quot;: [25, 50, 75, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100], &quot;unit&quot;: &quot;users&quot;, &quot;xmax&quot;: 570, &quot;ymax&quot;: 120.0, &quot;L&quot;: 44, &quot;R&quot;: 12, &quot;T&quot;: 14, &quot;B&quot;: 30, &quot;W&quot;: 520, &quot;H&quot;: 200}">
+    <line x1="44" x2="508" y1="170.0" y2="170.0" class="grid"/><text x="38" y="174.0" class="tick" text-anchor="end">0</text><line x1="44" x2="508" y1="131.0" y2="131.0" class="grid"/><text x="38" y="135.0" class="tick" text-anchor="end">30</text><line x1="44" x2="508" y1="92.0" y2="92.0" class="grid"/><text x="38" y="96.0" class="tick" text-anchor="end">60</text><line x1="44" x2="508" y1="53.0" y2="53.0" class="grid"/><text x="38" y="57.0" class="tick" text-anchor="end">90</text><line x1="44" x2="508" y1="14.0" y2="14.0" class="grid"/><text x="38" y="18.0" class="tick" text-anchor="end">120</text><line x1="44" x2="508" y1="170.0" y2="170.0" class="axis"/><text x="44.0" y="190" class="tick" text-anchor="middle">0m</text><text x="92.8" y="190" class="tick" text-anchor="middle">1m</text><text x="141.7" y="190" class="tick" text-anchor="middle">2m</text><text x="190.5" y="190" class="tick" text-anchor="middle">3m</text><text x="239.4" y="190" class="tick" text-anchor="middle">4m</text><text x="288.2" y="190" class="tick" text-anchor="middle">5m</text><text x="337.1" y="190" class="tick" text-anchor="middle">6m</text><text x="385.9" y="190" class="tick" text-anchor="middle">7m</text><text x="434.7" y="190" class="tick" text-anchor="middle">8m</text><text x="483.6" y="190" class="tick" text-anchor="middle">9m</text>
+    <polyline points="44.0,137.5 68.4,105.0 92.8,72.5 117.3,40.0 141.7,40.0 166.1,40.0 190.5,40.0 214.9,40.0 239.4,40.0 263.8,40.0 288.2,40.0 312.6,40.0 337.1,40.0 361.5,40.0 385.9,40.0 410.3,40.0 434.7,40.0 459.2,40.0 483.6,40.0 508.0,40.0" class="line"/>
+    <line class="cross" x1="0" x2="0" y1="14" y2="170" visibility="hidden"/>
+    <circle class="dot" r="4" visibility="hidden"/>
+    <rect x="44" y="14" width="464" height="156" class="hit"/>
+  </svg><div class="tip" hidden></div></div>
+</figure><figure class="chart" id="c-rps">
+  <figcaption>Throughput <span class="unit">(requests/s)</span></figcaption>
+  <div class="plot"><svg viewBox="0 0 520 200" role="img" aria-label="Throughput" data-series="{&quot;x&quot;: [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330, 360, 390, 420, 450, 480, 510, 540, 570], &quot;y&quot;: [17.7, 34.0, 49.6, 65.1, 73.2, 73.6, 73.3, 74.1, 73.8, 73.7, 74.2, 73.3, 74.0, 73.1, 75.0, 73.3, 73.7, 74.2, 72.8, 74.3], &quot;unit&quot;: &quot;requests/s&quot;, &quot;xmax&quot;: 570, &quot;ymax&quot;: 80, &quot;L&quot;: 44, &quot;R&quot;: 12, &quot;T&quot;: 14, &quot;B&quot;: 30, &quot;W&quot;: 520, &quot;H&quot;: 200}">
+    <line x1="44" x2="508" y1="170.0" y2="170.0" class="grid"/><text x="38" y="174.0" class="tick" text-anchor="end">0</text><line x1="44" x2="508" y1="131.0" y2="131.0" class="grid"/><text x="38" y="135.0" class="tick" text-anchor="end">20</text><line x1="44" x2="508" y1="92.0" y2="92.0" class="grid"/><text x="38" y="96.0" class="tick" text-anchor="end">40</text><line x1="44" x2="508" y1="53.0" y2="53.0" class="grid"/><text x="38" y="57.0" class="tick" text-anchor="end">60</text><line x1="44" x2="508" y1="14.0" y2="14.0" class="grid"/><text x="38" y="18.0" class="tick" text-anchor="end">80</text><line x1="44" x2="508" y1="170.0" y2="170.0" class="axis"/><text x="44.0" y="190" class="tick" text-anchor="middle">0m</text><text x="92.8" y="190" class="tick" text-anchor="middle">1m</text><text x="141.7" y="190" class="tick" text-anchor="middle">2m</text><text x="190.5" y="190" class="tick" text-anchor="middle">3m</text><text x="239.4" y="190" class="tick" text-anchor="middle">4m</text><text x="288.2" y="190" class="tick" text-anchor="middle">5m</text><text x="337.1" y="190" class="tick" text-anchor="middle">6m</text><text x="385.9" y="190" class="tick" text-anchor="middle">7m</text><text x="434.7" y="190" class="tick" text-anchor="middle">8m</text><text x="483.6" y="190" class="tick" text-anchor="middle">9m</text>
+    <polyline points="44.0,135.4 68.4,103.6 92.8,73.2 117.3,43.1 141.7,27.2 166.1,26.5 190.5,27.1 214.9,25.6 239.4,26.0 263.8,26.3 288.2,25.3 312.6,27.1 337.1,25.7 361.5,27.4 385.9,23.7 410.3,27.0 434.7,26.3 459.2,25.2 483.6,28.0 508.0,25.1" class="line"/>
+    <line class="cross" x1="0" x2="0" y1="14" y2="170" visibility="hidden"/>
+    <circle class="dot" r="4" visibility="hidden"/>
+    <rect x="44" y="14" width="464" height="156" class="hit"/>
+  </svg><div class="tip" hidden></div></div>
+</figure><figure class="chart" id="c-p95">
+  <figcaption>95th percentile response time <span class="unit">(ms)</span></figcaption>
+  <div class="plot"><svg viewBox="0 0 520 200" role="img" aria-label="95th percentile response time" data-series="{&quot;x&quot;: [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330, 360, 390, 420, 450, 480, 510, 540, 570], &quot;y&quot;: [32, 18, 15, 11, 11, 11, 12, 11, 11, 11, 11, 11, 13, 11, 10, 10, 12, 11, 11, 12], &quot;unit&quot;: &quot;ms&quot;, &quot;xmax&quot;: 570, &quot;ymax&quot;: 40, &quot;L&quot;: 44, &quot;R&quot;: 12, &quot;T&quot;: 14, &quot;B&quot;: 30, &quot;W&quot;: 520, &quot;H&quot;: 200}">
+    <line x1="44" x2="508" y1="170.0" y2="170.0" class="grid"/><text x="38" y="174.0" class="tick" text-anchor="end">0</text><line x1="44" x2="508" y1="131.0" y2="131.0" class="grid"/><text x="38" y="135.0" class="tick" text-anchor="end">10</text><line x1="44" x2="508" y1="92.0" y2="92.0" class="grid"/><text x="38" y="96.0" class="tick" text-anchor="end">20</text><line x1="44" x2="508" y1="53.0" y2="53.0" class="grid"/><text x="38" y="57.0" class="tick" text-anchor="end">30</text><line x1="44" x2="508" y1="14.0" y2="14.0" class="grid"/><text x="38" y="18.0" class="tick" text-anchor="end">40</text><line x1="44" x2="508" y1="170.0" y2="170.0" class="axis"/><text x="44.0" y="190" class="tick" text-anchor="middle">0m</text><text x="92.8" y="190" class="tick" text-anchor="middle">1m</text><text x="141.7" y="190" class="tick" text-anchor="middle">2m</text><text x="190.5" y="190" class="tick" text-anchor="middle">3m</text><text x="239.4" y="190" class="tick" text-anchor="middle">4m</text><text x="288.2" y="190" class="tick" text-anchor="middle">5m</text><text x="337.1" y="190" class="tick" text-anchor="middle">6m</text><text x="385.9" y="190" class="tick" text-anchor="middle">7m</text><text x="434.7" y="190" class="tick" text-anchor="middle">8m</text><text x="483.6" y="190" class="tick" text-anchor="middle">9m</text>
+    <polyline points="44.0,45.2 68.4,99.8 92.8,111.5 117.3,127.1 141.7,127.1 166.1,127.1 190.5,123.2 214.9,127.1 239.4,127.1 263.8,127.1 288.2,127.1 312.6,127.1 337.1,119.3 361.5,127.1 385.9,131.0 410.3,131.0 434.7,123.2 459.2,127.1 483.6,127.1 508.0,123.2" class="line"/>
+    <line class="cross" x1="0" x2="0" y1="14" y2="170" visibility="hidden"/>
+    <circle class="dot" r="4" visibility="hidden"/>
+    <rect x="44" y="14" width="464" height="156" class="hit"/>
+  </svg><div class="tip" hidden></div></div>
+</figure><figure class="chart" id="c-cpu">
+  <figcaption>JPetStore CPU <span class="unit">(% of one core)</span></figcaption>
+  <div class="plot"><svg viewBox="0 0 520 200" role="img" aria-label="JPetStore CPU" data-series="{&quot;x&quot;: [0, 7, 14, 21, 28, 35, 42, 49, 56, 63, 69, 76, 83, 90, 97, 104, 111, 118, 125, 132, 138, 144, 150, 157, 164, 171, 178, 185, 192, 199, 206, 213, 219, 226, 233, 240, 247, 254, 261, 268, 275, 282, 288, 295, 302, 309, 316, 323, 330, 337, 344, 351, 358, 365, 372, 379, 386, 393, 400, 407, 414, 421, 428, 435, 442, 449, 456, 463, 470, 477, 484, 491, 498, 505, 511, 518, 525, 532, 539, 546, 553, 560, 567, 574, 581, 588, 595, 602], &quot;y&quot;: [0.4, 1.8, 3.8, 4.5, 5.7, 8.1, 19.3, 10.7, 8.7, 17.8, 17.4, 14.4, 24.1, 20.1, 17.7, 20.7, 20.1, 23.9, 26.2, 30.8, 23.4, 19.9, 27.5, 27.1, 23.9, 20.1, 28.7, 18.6, 31.7, 21.4, 25.1, 25.5, 24.8, 23.8, 27.6, 23.9, 24.4, 20.2, 25.0, 22.6, 29.9, 22.9, 18.8, 22.2, 28.5, 26.4, 30.3, 26.1, 22.8, 22.9, 18.7, 24.1, 25.5, 19.7, 23.8, 54.4, 23.8, 20.4, 21.7, 21.7, 21.6, 23.0, 23.9, 28.0, 17.4, 24.6, 24.3, 20.8, 23.2, 18.3, 30.0, 26.6, 25.6, 27.7, 22.2, 22.1, 21.4, 27.5, 26.6, 23.9, 17.8, 23.8, 25.7, 29.7, 28.3, 20.7, 23.4, 22.5], &quot;unit&quot;: &quot;% of one core&quot;, &quot;xmax&quot;: 602, &quot;ymax&quot;: 60, &quot;L&quot;: 44, &quot;R&quot;: 12, &quot;T&quot;: 14, &quot;B&quot;: 30, &quot;W&quot;: 520, &quot;H&quot;: 200}">
+    <line x1="44" x2="508" y1="170.0" y2="170.0" class="grid"/><text x="38" y="174.0" class="tick" text-anchor="end">0</text><line x1="44" x2="508" y1="131.0" y2="131.0" class="grid"/><text x="38" y="135.0" class="tick" text-anchor="end">15</text><line x1="44" x2="508" y1="92.0" y2="92.0" class="grid"/><text x="38" y="96.0" class="tick" text-anchor="end">30</text><line x1="44" x2="508" y1="53.0" y2="53.0" class="grid"/><text x="38" y="57.0" class="tick" text-anchor="end">45</text><line x1="44" x2="508" y1="14.0" y2="14.0" class="grid"/><text x="38" y="18.0" class="tick" text-anchor="end">60</text><line x1="44" x2="508" y1="170.0" y2="170.0" class="axis"/><text x="44.0" y="190" class="tick" text-anchor="middle">0m</text><text x="275.2" y="190" class="tick" text-anchor="middle">5m</text><text x="506.5" y="190" class="tick" text-anchor="middle">10m</text>
+    <polyline points="44.0,169.0 49.4,165.3 54.8,160.2 60.2,158.3 65.6,155.3 71.0,148.9 76.4,119.9 81.8,142.1 87.2,147.3 92.6,123.8 97.2,124.8 102.6,132.5 108.0,107.4 113.4,117.8 118.8,124.0 124.2,116.2 129.6,117.8 135.0,107.8 140.3,101.9 145.7,90.0 150.4,109.1 155.0,118.2 159.6,98.4 165.0,99.5 170.4,107.8 175.8,117.8 181.2,95.4 186.6,121.6 192.0,87.6 197.4,114.5 202.8,104.8 208.2,103.6 212.8,105.7 218.2,108.2 223.6,98.3 229.0,107.9 234.4,106.5 239.8,117.5 245.2,105.0 250.6,111.2 256.0,92.4 261.4,110.4 266.0,121.1 271.4,112.3 276.8,96.0 282.2,101.5 287.6,91.1 293.0,102.1 298.4,110.7 303.7,110.4 309.1,121.3 314.5,107.2 319.9,103.7 325.3,118.7 330.7,108.2 336.1,28.6 341.5,108.1 346.9,116.9 352.3,113.6 357.7,113.5 363.1,113.8 368.5,110.3 373.9,107.8 379.3,97.1 384.7,124.7 390.1,106.1 395.5,106.8 400.9,115.8 406.3,109.6 411.7,122.4 417.0,92.0 422.4,100.8 427.8,103.5 433.2,97.9 437.9,112.3 443.3,112.5 448.7,114.3 454.0,98.6 459.4,100.9 464.8,107.9 470.2,123.6 475.6,108.0 481.0,103.2 486.4,92.7 491.8,96.5 497.2,116.1 502.6,109.3 508.0,111.6" class="line"/>
+    <line class="cross" x1="0" x2="0" y1="14" y2="170" visibility="hidden"/>
+    <circle class="dot" r="4" visibility="hidden"/>
+    <rect x="44" y="14" width="464" height="156" class="hit"/>
+  </svg><div class="tip" hidden></div></div>
+</figure><figure class="chart" id="c-mem">
+  <figcaption>JPetStore memory <span class="unit">(MiB)</span></figcaption>
+  <div class="plot"><svg viewBox="0 0 520 200" role="img" aria-label="JPetStore memory" data-series="{&quot;x&quot;: [0, 7, 14, 21, 28, 35, 42, 49, 56, 63, 69, 76, 83, 90, 97, 104, 111, 118, 125, 132, 138, 144, 150, 157, 164, 171, 178, 185, 192, 199, 206, 213, 219, 226, 233, 240, 247, 254, 261, 268, 275, 282, 288, 295, 302, 309, 316, 323, 330, 337, 344, 351, 358, 365, 372, 379, 386, 393, 400, 407, 414, 421, 428, 435, 442, 449, 456, 463, 470, 477, 484, 491, 498, 505, 511, 518, 525, 532, 539, 546, 553, 560, 567, 574, 581, 588, 595, 602], &quot;y&quot;: [858.3, 862.4, 867.0, 877.3, 877.7, 876.2, 880.1, 880.6, 883.9, 884.3, 885.0, 885.0, 885.6, 887.3, 889.8, 890.3, 890.3, 892.3, 894.3, 894.6, 895.3, 897.8, 900.1, 902.0, 904.0, 906.8, 908.5, 915.2, 920.2, 922.1, 925.2, 928.6, 929.0, 932.0, 934.0, 935.8, 939.2, 942.0, 946.8, 950.5, 952.0, 953.2, 955.3, 957.3, 958.8, 960.6, 962.2, 963.9, 966.4, 968.7, 971.2, 976.1, 979.6, 981.7, 986.3, 989.2, 989.2, 988.7, 989.2, 989.4, 989.0, 988.7, 989.1, 989.2, 988.8, 988.9, 988.8, 989.2, 989.2, 988.7, 989.3, 988.9, 989.0, 989.4, 990.2, 990.2, 990.4, 990.5, 991.3, 991.7, 991.6, 992.5, 992.6, 993.2, 993.4, 993.2, 991.8, 992.1], &quot;unit&quot;: &quot;MiB&quot;, &quot;xmax&quot;: 602, &quot;ymax&quot;: 1200.0, &quot;L&quot;: 44, &quot;R&quot;: 12, &quot;T&quot;: 14, &quot;B&quot;: 30, &quot;W&quot;: 520, &quot;H&quot;: 200}">
+    <line x1="44" x2="508" y1="170.0" y2="170.0" class="grid"/><text x="38" y="174.0" class="tick" text-anchor="end">0</text><line x1="44" x2="508" y1="131.0" y2="131.0" class="grid"/><text x="38" y="135.0" class="tick" text-anchor="end">300</text><line x1="44" x2="508" y1="92.0" y2="92.0" class="grid"/><text x="38" y="96.0" class="tick" text-anchor="end">600</text><line x1="44" x2="508" y1="53.0" y2="53.0" class="grid"/><text x="38" y="57.0" class="tick" text-anchor="end">900</text><line x1="44" x2="508" y1="14.0" y2="14.0" class="grid"/><text x="38" y="18.0" class="tick" text-anchor="end">1200</text><line x1="44" x2="508" y1="170.0" y2="170.0" class="axis"/><text x="44.0" y="190" class="tick" text-anchor="middle">0m</text><text x="275.2" y="190" class="tick" text-anchor="middle">5m</text><text x="506.5" y="190" class="tick" text-anchor="middle">10m</text>
+    <polyline points="44.0,58.4 49.4,57.9 54.8,57.3 60.2,56.0 65.6,55.9 71.0,56.1 76.4,55.6 81.8,55.5 87.2,55.1 92.6,55.0 97.2,54.9 102.6,54.9 108.0,54.9 113.4,54.7 118.8,54.3 124.2,54.3 129.6,54.3 135.0,54.0 140.3,53.7 145.7,53.7 150.4,53.6 155.0,53.3 159.6,53.0 165.0,52.7 170.4,52.5 175.8,52.1 181.2,51.9 186.6,51.0 192.0,50.4 197.4,50.1 202.8,49.7 208.2,49.3 212.8,49.2 218.2,48.8 223.6,48.6 229.0,48.3 234.4,47.9 239.8,47.5 245.2,46.9 250.6,46.4 256.0,46.2 261.4,46.1 266.0,45.8 271.4,45.6 276.8,45.4 282.2,45.1 287.6,44.9 293.0,44.7 298.4,44.4 303.7,44.1 309.1,43.7 314.5,43.1 319.9,42.7 325.3,42.4 330.7,41.8 336.1,41.4 341.5,41.4 346.9,41.5 352.3,41.4 357.7,41.4 363.1,41.4 368.5,41.5 373.9,41.4 379.3,41.4 384.7,41.5 390.1,41.4 395.5,41.5 400.9,41.4 406.3,41.4 411.7,41.5 417.0,41.4 422.4,41.4 427.8,41.4 433.2,41.4 437.9,41.3 443.3,41.3 448.7,41.2 454.0,41.2 459.4,41.1 464.8,41.1 470.2,41.1 475.6,41.0 481.0,41.0 486.4,40.9 491.8,40.9 497.2,40.9 502.6,41.1 508.0,41.0" class="line"/>
+    <line class="cross" x1="0" x2="0" y1="14" y2="170" visibility="hidden"/>
+    <circle class="dot" r="4" visibility="hidden"/>
+    <rect x="44" y="14" width="464" height="156" class="hit"/>
+  </svg><div class="tip" hidden></div></div>
+</figure></div>
+</section>
+
+<section>
+  <h2>Results by business transaction</h2>
+  <p class="note">Times in milliseconds. A transaction passes when its p95 and its error rate are both within the SLA.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Transaction</th><th>Count</th><th>Errors</th><th>Avg</th><th>p90</th><th>p95</th><th>p99</th><th>Per sec</th><th>SLA</th></tr></thead>
+    <tbody><tr><td>API_01_Auth_Token</td><td>20</td><td>0.00%</td><td>4</td><td>6</td><td>7</td><td>8</td><td>0.03</td><td><span class="st good">✓ Pass</span></td></tr><tr><td>API_02_Create_Booking</td><td>677</td><td>0.00%</td><td>2</td><td>3</td><td>3</td><td>6</td><td>1.13</td><td><span class="st good">✓ Pass</span></td></tr><tr><td>API_03_Get_Booking</td><td>675</td><td>0.00%</td><td>2</td><td>3</td><td>3</td><td>5</td><td>1.12</td><td><span class="st good">✓ Pass</span></td></tr><tr><td>API_04_Update_Booking</td><td>673</td><td>0.00%</td><td>5</td><td>7</td><td>10</td><td>17</td><td>1.12</td><td><span class="st good">✓ Pass</span></td></tr><tr><td>API_05_Search_Bookings</td><td>661</td><td>0.00%</td><td>7</td><td>9</td><td>11</td><td>19</td><td>1.10</td><td><span class="st good">✓ Pass</span></td></tr><tr><td>API_06_Delete_Booking</td><td>659</td><td>0.00%</td><td>2</td><td>3</td><td>3</td><td>6</td><td>1.10</td><td><span class="st good">✓ Pass</span></td></tr><tr><td>WEB_01_Home</td><td>4,516</td><td>0.02%</td><td>12</td><td>15</td><td>18</td><td>41</td><td>7.52</td><td><span class="st good">✓ Pass</span></td></tr><tr><td>WEB_02_Browse_Category</td><td>2,264</td><td>0.00%</td><td>3</td><td>5</td><td>6</td><td>16</td><td>3.77</td><td><span class="st good">✓ Pass</span></td></tr><tr><td>WEB_02_Search_Product</td><td>2,239</td><td>0.00%</td><td>4</td><td>5</td><td>6</td><td>11</td><td>3.73</td><td><span class="st good">✓ Pass</span></td></tr><tr><td>WEB_03_View_Product</td><td>4,481</td><td>0.00%</td><td>5</td><td>6</td><td>7</td><td>19</td><td>7.46</td><td><span class="st good">✓ Pass</span></td></tr><tr><td>WEB_04_View_Item</td><td>4,463</td><td>0.00%</td><td>4</td><td>6</td><td>7</td><td>16</td><td>7.43</td><td><span class="st good">✓ Pass</span></td></tr><tr><td>WEB_05_Sign_In</td><td>1,781</td><td>0.00%</td><td>7</td><td>9</td><td>11</td><td>23</td><td>2.97</td><td><span class="st good">✓ Pass</span></td></tr><tr><td>WEB_06_Add_To_Cart</td><td>3,568</td><td>0.00%</td><td>4</td><td>7</td><td>8</td><td>17</td><td>5.94</td><td><span class="st good">✓ Pass</span></td></tr><tr><td>WEB_07_Checkout</td><td>1,769</td><td>0.90%</td><td>12</td><td>15</td><td>18</td><td>39</td><td>2.95</td><td><span class="st good">✓ Pass</span></td></tr><tr><td>WEB_08_Sign_Out</td><td>1,769</td><td>0.00%</td><td>2</td><td>3</td><td>4</td><td>10</td><td>2.95</td><td><span class="st good">✓ Pass</span></td></tr><tr><td>WEB_09_Register</td><td>445</td><td>0.00%</td><td>17</td><td>21</td><td>26</td><td>53</td><td>0.74</td><td><span class="st good">✓ Pass</span></td></tr></tbody>
+  </table></div>
+  <p class="note">All requests together: average 4.5 ms · median 3 ms · p90 8 ms · p95 12 ms · p99 20 ms · slowest 827 ms.</p>
+</section>
+
+<section class="two">
+  <div>
+    <h2>SLA criteria</h2>
+    <table><thead><tr><th>Check</th><th>Target</th><th>Result</th></tr></thead><tbody><tr><td>95th percentile response time, every transaction</td><td>≤ 2,000 ms</td><td><span class="st good">✓ Pass</span> (highest 26 ms)</td></tr><tr><td>Error rate, all requests</td><td>≤ 1%</td><td><span class="st good">✓ Pass</span> (0.04%)</td></tr><tr><td>Error rate, each transaction</td><td>≤ 1%</td><td><span class="st good">✓ Pass</span> (highest 0.90%, checkout)</td></tr><tr><td>Apdex (satisfied ≤ 1 s, tolerated ≤ 3 s)</td><td>≥ 0.94</td><td><span class="st good">✓ Pass</span> (1.00)</td></tr></tbody></table>
+  </div>
+  <div>
+    <h2>Failed requests</h2>
+    <table><thead><tr><th>Request</th><th>HTTP code</th><th>Count</th></tr></thead><tbody><tr><td>Confirm order</td><td>500</td><td>16</td></tr><tr><td>Home page (with images &amp; CSS)</td><td>200</td><td>1</td></tr></tbody></table>
+  </div>
+</section>
+
+<section>
+  <h2>Server resources (Docker containers)</h2>
+  <p class="note">Sampled every 5 seconds with <code>docker stats</code>. CPU is a percentage of one core. Memory in MiB.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Container</th><th>CPU avg</th><th>CPU peak</th><th>Mem start</th><th>Mem end</th><th>Mem peak</th></tr></thead>
+    <tbody><tr><td>grafana</td><td>1.4%</td><td>19.6%</td><td>436</td><td>436</td><td>436</td></tr><tr><td>influxdb</td><td>0.3%</td><td>3.4%</td><td>20</td><td>20</td><td>20</td></tr><tr><td>jpetstore</td><td>22.2%</td><td>54.4%</td><td>858</td><td>992</td><td>993</td></tr><tr><td>restful-booker-restful-booker-1</td><td>1.1%</td><td>6.6%</td><td>65</td><td>67</td><td>68</td></tr></tbody>
+  </table></div>
+</section>
+
+<section class="two">
+  <div><h2>Workload model</h2><ul><li><b>100 virtual users</b>: 80 web shoppers + 20 API clients, ramped up over 2 minutes, then held for the rest of the 10 minutes</li><li><b>Web shoppers:</b> home → browse a category <i>or</i> search (random) → product → item. 40% sign in, add 1 to 3 items, check out and sign out. 10% register a new account and log in with it.</li><li><b>API clients:</b> get a token once, then create → read → update (PUT) → partial update (PATCH) → search → delete a booking, paced at about 10 requests per second in total</li><li><b>Think time:</b> 1 to 3 seconds between user steps</li><li><b>Checks on every request:</b> page content, status code, JSON values and a response-time SLA</li></ul></div>
+  <div><h2>Test environment</h2><ul><li>MacBook Air (Apple M5), Docker Desktop 29.10.1 (Docker VM with 7.75 GiB memory)</li><li>JPetStore 6 in Docker (Intel image running on Apple silicon through Rosetta emulation)</li><li>Restful-Booker built from its GitHub source (Node.js 24) in Docker</li><li>Apache JMeter 5.6.3 on OpenJDK 11, non-GUI mode, 1 to 2 GB heap</li><li>Load generator and applications on the same machine, over localhost</li></ul></div>
+</section>
+
+<section class="two">
+  <div><h2>Limitations</h2><ul><li>Load generator and apps shared one laptop, so there was no real network delay. Response times are faster than users on the internet would see.</li><li>JPetStore ran under CPU emulation, so CPU numbers are higher than on native hardware.</li><li>Demo apps with small in-memory databases; results show behaviour and defects, not production capacity.</li><li>One 10-minute run per configuration; stress, spike and soak scenarios are planned next.</li></ul></div>
+  <div><h2>Recommended next steps</h2><ul><li>Fix DEF-01 and re-run this 100-user test to confirm</li><li>Run the stress scenario (users rising to 190) to find the breaking point</li><li>Run the spike scenario (150 users arriving in 10 seconds)</li><li>Run the 1-hour soak scenario to settle OBS-01 (memory)</li><li>Run the load generator on a separate machine for network-realistic timings</li></ul></div>
+</section>
+
+<section>
+  <h2>Reproduce this test</h2>
+  <pre>git clone https://github.com/mathurshubham25sep-maker/mstech-performance-lab.git
+cd mstech-performance-lab
+./scripts/setup.sh              # starts JPetStore, Restful-Booker, InfluxDB, Grafana
+./scripts/run.sh showcase       # 100 users, 10 minutes, non-GUI + HTML dashboard
+python3 scripts/make_report.py results/&lt;run-folder&gt;   # builds this report</pre>
+  <ul><li><a href="https://github.com/mathurshubham25sep-maker/mstech-performance-lab">Source code: JMeter test plan, data, scripts</a></li><li><a href="dashboard/index.html">Full JMeter HTML dashboard for this run</a></li></ul>
+</section>
+
+<footer>
+  Prepared by M's-Tech (Mathur's Technologies), Jaipur · <a href="https://mathurstech.com">mathurstech.com</a> · founder@mathurstech.com<br>
+  JPetStore and Restful-Booker are open-source demo applications. All test data is fictional.
+</footer>
+</div>
+<script>
+document.querySelectorAll('svg[data-series]').forEach(function (svg) {
+  var d = JSON.parse(svg.getAttribute('data-series'));
+  var tip = svg.parentNode.querySelector('.tip'), cross = svg.querySelector('.cross'), dot = svg.querySelector('.dot');
+  var pw = d.W - d.L - d.R, ph = d.H - d.T - d.B;
+  function X(x) { return d.L + pw * x / d.xmax; }
+  function Y(y) { return d.T + ph * (1 - y / d.ymax); }
+  function show(evt) {
+    var r = svg.getBoundingClientRect(), sx = (evt.clientX - r.left) * d.W / r.width;
+    var best = 0, bd = 1e9;
+    for (var i = 0; i < d.x.length; i++) { var dd = Math.abs(X(d.x[i]) - sx); if (dd < bd) { bd = dd; best = i; } }
+    var px = X(d.x[best]), py = Y(d.y[best]);
+    cross.setAttribute('x1', px); cross.setAttribute('x2', px); cross.setAttribute('visibility', 'visible');
+    dot.setAttribute('cx', px); dot.setAttribute('cy', py); dot.setAttribute('visibility', 'visible');
+    var t = d.x[best], mm = Math.floor(t / 60), ss = ('0' + Math.round(t % 60)).slice(-2);
+    tip.textContent = mm + ':' + ss + ' → ' + d.y[best] + ' ' + d.unit;
+    tip.hidden = false;
+    var left = px * r.width / d.W + 10; if (left > r.width - 140) left -= 160;
+    tip.style.left = left + 'px'; tip.style.top = (py * r.height / d.H - 34) + 'px';
+  }
+  function hide() { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); }
+  var hit = svg.querySelector('.hit');
+  hit.addEventListener('mousemove', show); hit.addEventListener('mouseleave', hide);
+  hit.addEventListener('touchstart', function (e) { show(e.touches[0]); }, {passive: true});
+});
+</script>
+</body>
+</html>
