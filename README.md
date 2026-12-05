@@ -22,6 +22,15 @@ Both apps are built for testing practice, so heavy load harms no one. All test d
 
 Build the report for any run: `python3 scripts/make_report.py results/<run-folder>`
 
+Also on the M's-Tech website: [mathurstech.com/performance-report](https://mathurstech.com/performance-report/)
+
+### Run on GitHub and publish to the website
+
+GitHub → **Actions** → **Run test and publish report** → **Run workflow** → pick a scenario.
+GitHub's server starts both apps, runs the test in non-GUI mode, checks the SLA, and pushes the JMeter
+HTML dashboard to [mathurstech.com/performance-report/latest-run](https://mathurstech.com/performance-report/latest-run/).
+One-time setup: add a `WEBSITE_DEPLOY_TOKEN` secret (steps are at the top of `.github/workflows/publish-report.yml`).
+
 ---
 
 ## Quick start (macOS / Linux)

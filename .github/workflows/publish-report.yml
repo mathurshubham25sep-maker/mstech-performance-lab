@@ -1,0 +1,137 @@
+# Runs a JMeter test on GitHub's server and publishes the HTML dashboard to
+# https://mathurstech.com/performance-report/latest-run/
+#
+# Start it from GitHub: Actions tab -> "Run test and publish report" -> Run workflow -> pick a scenario.
+#
+# One-time setup (needed only for the publish step):
+#   1. GitHub -> Settings -> Developer settings -> Fine-grained tokens -> Generate new token
+#      Repository access: only "mathurstech-website"; Permissions: Contents = Read and write
+#   2. In THIS repo: Settings -> Secrets and variables -> Actions -> New repository secret
+#      Name: WEBSITE_DEPLOY_TOKEN   Value: the token from step 1
+# Cloudflare Pages then redeploys mathurstech.com automatically when the report is pushed.
+name: Run test and publish report
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: "Test type"
+        type: choice
+        options: [smoke, load, showcase, spike, stress, soak]
+        default: load
+
+concurrency:
+  group: publish-report
+  cancel-in-progress: false
+
+jobs:
+  run-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      SCENARIO: ${{ inputs.scenario }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start JPetStore
+        run: docker run -d -p 8080:8080 --name jpetstore qainsights/jpetstore:latest
+
+      - name: Start Restful-Booker
+        run: |
+          git clone --depth 1 https://github.com/mwinteringham/restful-booker.git /tmp/restful-booker
+          cd /tmp/restful-booker && docker compose up -d --build
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install JMeter 5.6.3
+        run: |
+          curl -sSL https://archive.apache.org/dist/jmeter/binaries/apache-jmeter-5.6.3.tgz | tar xz -C /opt
+          echo "JMETER_HOME=/opt/apache-jmeter-5.6.3" >> "$GITHUB_ENV"
+
+      - name: Wait for apps
+        run: |
+          for i in $(seq 1 60); do
+            web=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/jpetstore/actions/Catalog.action || true)
+            api=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3001/ping || true)
+            [ "$web" = "200" ] && [ "$api" = "201" ] && exit 0
+            sleep 5
+          done
+          echo "Apps not ready"; exit 1
+
+      - name: Run ${{ inputs.scenario }} test (non-GUI)
+        env:
+          HEAP: -Xms1g -Xmx2g -XX:MaxMetaspaceSize=256m
+        run: |
+          mkdir -p results
+          RUN_DATE="$(TZ=Asia/Kolkata date '+%d %b %Y, %H:%M IST')"
+          echo "RUN_DATE=$RUN_DATE" >> "$GITHUB_ENV"
+          $JMETER_HOME/bin/jmeter -n -t MsTech_Performance_Suite.jmx \
+            -q config/report.properties -q "scenarios/$SCENARIO.properties" \
+            "-Jjmeter.reportgenerator.report_title=M's-Tech Performance Lab - $SCENARIO test, $RUN_DATE (GitHub Actions)" \
+            -l results/run.jtl -j results/jmeter.log -e -o reports/run
+
+      - name: SLA check
+        id: sla
+        continue-on-error: true
+        run: |
+          # Same thresholds as README: p95 2 s for load, 3 s for the other scenarios
+          P95=3000; [ "$SCENARIO" = "load" ] && P95=2000
+          set -o pipefail
+          python3 scripts/sla_check.py results/run.jtl --max-error 1 --p95 "$P95" | tee results/summary.txt
+          { echo '```'; cat results/summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload report as build artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jmeter-${{ inputs.scenario }}-report
+          path: |
+            reports/run
+            results/jmeter.log
+            results/summary.txt
+
+      - name: Check website token
+        env:
+          TOKEN: ${{ secrets.WEBSITE_DEPLOY_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Secret WEBSITE_DEPLOY_TOKEN is missing. See the setup steps at the top of this workflow file."
+            exit 1
+          fi
+
+      - name: Check out website repo
+        uses: actions/checkout@v4
+        with:
+          repository: mathurshubham25sep-maker/mathurstech-website
+          token: ${{ secrets.WEBSITE_DEPLOY_TOKEN }}
+          path: site
+
+      - name: Publish report to mathurstech.com
+        run: |
+          DEST=site/public/performance-report/latest-run
+          rm -rf "$DEST"
+          mkdir -p "$(dirname "$DEST")"
+          cp -r reports/run "$DEST"
+          cp results/summary.txt "$DEST/sla-summary.txt"
+          cd site
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add public/performance-report/latest-run
+          if git diff --cached --quiet; then echo "No changes to publish"; exit 0; fi
+          git commit -m "Publish JMeter $SCENARIO report ($RUN_DATE)" -m "From ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          ok=0
+          for i in 1 2 3; do
+            if git pull --rebase && git push; then ok=1; break; fi
+            sleep 5
+          done
+          [ "$ok" = 1 ] || { echo "::error::Could not push the report to the website repo"; exit 1; }
+          echo "Report: https://mathurstech.com/performance-report/latest-run/" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Mark build red if SLA failed
+        if: steps.sla.outcome == 'failure'
+        run: |
+          echo "::error::SLA failed. Report is still published; see the SLA summary."
+          exit 1
