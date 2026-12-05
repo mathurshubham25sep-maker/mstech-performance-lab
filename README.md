@@ -26,10 +26,9 @@ Also on the M's-Tech website: [mathurstech.com/performance-report](https://mathu
 
 ### Run on GitHub and publish to the website
 
-GitHub → **Actions** → **Run test and publish report** → **Run workflow** → pick a scenario.
-GitHub's server starts both apps, runs the test in non-GUI mode, checks the SLA, and pushes the JMeter
+The workflow lives in the website repo (no secrets needed): **mathurstech-website → Actions → Run JMeter test and publish report → Run workflow**, pick a scenario.
+GitHub's server starts both apps, runs this suite in non-GUI mode, checks the SLA, and publishes the JMeter
 HTML dashboard to [mathurstech.com/performance-report/latest-run](https://mathurstech.com/performance-report/latest-run/).
-One-time setup: add a `WEBSITE_DEPLOY_TOKEN` secret (steps are at the top of `.github/workflows/publish-report.yml`).
 
 ---
 
